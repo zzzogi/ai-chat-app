@@ -12,12 +12,28 @@ datasource db {
   provider = "postgresql"
 }
 
+model User {
+  id             String   @id @default(cuid())
+  email          String   @unique
+  hashedPassword String
+  name           String?
+  createdAt      DateTime @default(now())
+  chats          Chat[]
+}
+
 model Chat {
   id        String    @id @default(cuid())
+  // Nullable so chats created before auth existed aren't deleted by the
+  // migration — they just become inaccessible to any user, which is the
+  // safe failure mode for a health app's chat history.
+  userId    String?
+  user      User?     @relation(fields: [userId], references: [id], onDelete: Cascade)
   title     String?
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
   messages  Message[]
+
+  @@index([userId])
 }
 
 model Message {
@@ -34,4 +50,28 @@ model Message {
 enum Role {
   user
   assistant
+}
+
+// RAG corpus: trusted reference documents, chunked and embedded for
+// similarity search. See lib/rag/ for ingestion and retrieval.
+model Document {
+  id        String   @id @default(cuid())
+  title     String
+  source    String?
+  createdAt DateTime @default(now())
+  chunks    DocumentChunk[]
+}
+
+model DocumentChunk {
+  id         String   @id @default(cuid())
+  documentId String
+  document   Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  content    String
+  // text-embedding-3-small produces 1536-dimensional vectors. Prisma has no
+  // native vector type yet, so this column is queried via raw SQL
+  // (see lib/rag/retrieve.ts) rather than the generated client.
+  embedding  Unsupported("vector(1536)")
+  createdAt  DateTime @default(now())
+
+  @@index([documentId])
 }

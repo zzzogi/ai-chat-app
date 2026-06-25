@@ -4,13 +4,20 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import NewChatButton from "@/components/NewChatButton";
+import SignOutButton from "@/components/SignOutButton";
+import DeleteChatButton from "@/components/DeleteChatButton";
 
 type SidebarChat = {
   id: string;
   title: string | null;
 };
 
-export default function Sidebar({ chats }: { chats: SidebarChat[] }) {
+type SidebarProps = {
+  chats: SidebarChat[];
+  userEmail?: string | null;
+};
+
+export default function Sidebar({ chats, userEmail }: SidebarProps) {
   const pathname = usePathname();
   const [isOpen, setIsOpen] = useState(false);
 
@@ -46,21 +53,39 @@ export default function Sidebar({ chats }: { chats: SidebarChat[] }) {
           {chats.map((chat) => {
             const isActive = pathname === `/chat/${chat.id}`;
             return (
-              <Link
+              <div
                 key={chat.id}
-                href={`/chat/${chat.id}`}
-                onClick={() => setIsOpen(false)}
-                className={`block truncate rounded-lg px-3 py-2 text-sm transition-colors ${
+                className={`group flex items-center rounded-lg transition-colors ${
                   isActive
-                    ? "bg-blue-100 font-medium text-blue-900 dark:bg-blue-900/40 dark:text-blue-100"
-                    : "text-zinc-700 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-900"
+                    ? "bg-blue-100 dark:bg-blue-900/40"
+                    : "hover:bg-zinc-100 dark:hover:bg-zinc-900"
                 }`}
               >
-                {chat.title ?? "New chat"}
-              </Link>
+                <Link
+                  href={`/chat/${chat.id}`}
+                  onClick={() => setIsOpen(false)}
+                  className={`flex-1 truncate px-3 py-2 text-sm ${
+                    isActive
+                      ? "font-medium text-blue-900 dark:text-blue-100"
+                      : "text-zinc-700 dark:text-zinc-300"
+                  }`}
+                >
+                  {chat.title ?? "New chat"}
+                </Link>
+                <DeleteChatButton chatId={chat.id} isActive={isActive} className="mr-1" />
+              </div>
             );
           })}
         </nav>
+
+        <div className="border-t border-zinc-200 pt-2 dark:border-zinc-800">
+          {userEmail && (
+            <p className="truncate px-3 pb-1 text-xs text-zinc-500 dark:text-zinc-500">
+              {userEmail}
+            </p>
+          )}
+          <SignOutButton className="w-full rounded-lg px-3 py-2 text-left text-sm text-zinc-600 transition-colors hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-900" />
+        </div>
       </aside>
     </>
   );

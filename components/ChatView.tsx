@@ -7,6 +7,11 @@ import { useRouter } from "next/navigation";
 import MessageBubble from "@/components/MessageBubble";
 import TypingIndicator from "@/components/TypingIndicator";
 import WelcomeScreen from "@/components/WelcomeScreen";
+import EmergencyBanner from "@/components/EmergencyBanner";
+import {
+  detectEmergencySymptoms,
+  type EmergencySymptom,
+} from "@/lib/health-assistant/emergency-guard";
 
 type ChatViewProps = {
   chatId: string;
@@ -23,6 +28,9 @@ export default function ChatView({ chatId, initialMessages }: ChatViewProps) {
       },
     });
   const [input, setInput] = useState("");
+  const [emergencySymptoms, setEmergencySymptoms] = useState<
+    EmergencySymptom[]
+  >([]);
   const bottomRef = useRef<HTMLDivElement>(null);
   const router = useRouter();
 
@@ -43,22 +51,35 @@ export default function ChatView({ chatId, initialMessages }: ChatViewProps) {
 
   const visibleMessages = messages.filter((message) => message.role !== "system");
 
+  // Checked synchronously, before the message is sent, so the banner can
+  // appear immediately rather than waiting on a round-trip to the server.
+  function dispatchMessage(text: string) {
+    const matches = detectEmergencySymptoms(text);
+    if (matches.length > 0) {
+      setEmergencySymptoms(matches);
+    }
+    sendMessage({ text });
+  }
+
   function handleSend(e: React.FormEvent) {
     e.preventDefault();
     const trimmed = input.trim();
     if (!trimmed || isLoading) return;
 
-    sendMessage({ text: trimmed });
+    dispatchMessage(trimmed);
     setInput("");
   }
 
   return (
     <div className="flex h-full flex-col bg-zinc-50 dark:bg-black">
+      <EmergencyBanner
+        symptoms={emergencySymptoms}
+        onDismiss={() => setEmergencySymptoms([])}
+      />
+
       <div className="flex-1 overflow-y-auto">
         {visibleMessages.length === 0 ? (
-          <WelcomeScreen
-            onSelectPrompt={(prompt) => sendMessage({ text: prompt })}
-          />
+          <WelcomeScreen onSelectPrompt={dispatchMessage} />
         ) : (
           <div className="mx-auto flex max-w-2xl flex-col gap-4 px-4 py-6">
             {visibleMessages.map((message) => (

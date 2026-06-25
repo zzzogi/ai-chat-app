@@ -1,9 +1,16 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { auth } from "@/auth";
 
 export async function GET() {
+  const session = await auth();
+  if (!session?.user) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
   try {
     const chats = await prisma.chat.findMany({
+      where: { userId: session.user.id },
       orderBy: { updatedAt: "desc" },
       select: { id: true, title: true, updatedAt: true },
     });
@@ -18,8 +25,15 @@ export async function GET() {
 }
 
 export async function POST() {
+  const session = await auth();
+  if (!session?.user) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
   try {
-    const chat = await prisma.chat.create({ data: {} });
+    const chat = await prisma.chat.create({
+      data: { userId: session.user.id },
+    });
     return NextResponse.json(chat);
   } catch (error) {
     console.error("[api/chats] failed to create chat", error);
